@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Radio Empire — Project Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:#080809;color:#F5F5F5;min-height:100vh;}
+input,textarea,button,label{font-family:'DM Sans',sans-serif;}
+input[type=date]::-webkit-calendar-picker-indicator{filter:invert(0.4);cursor:pointer;}
+textarea:focus,input:focus{border-color:#4B5563!important;outline:none;}
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:#0A0A0D;}
+::-webkit-scrollbar-thumb{background:#252530;border-radius:3px;}
+.card{background:#0E0E12;border-radius:14px;overflow:hidden;transition:border-color .4s,box-shadow .4s;}
+.card-header{padding:16px 18px;cursor:pointer;display:flex;align-items:center;gap:12px;transition:background .3s;}
+.card-body{padding:4px 18px 20px;border-top:1px solid #1A1A22;animation:slide .2s ease;}
+@keyframes slide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.task-row{display:flex;align-items:center;gap:9px;padding:5px 6px;border-radius:6px;background:#0A0A0D;margin-bottom:3px;}
+.rm-btn{background:none;border:none;color:#252530;cursor:pointer;font-size:12px;padding:0 2px;line-height:1;flex-shrink:0;transition:color .15s;}
+.rm-btn:hover{color:#EF4444;}
+.add-btn{background:#1A1A22;border:1px solid #374151;border-radius:7px;color:#E5E7EB;cursor:pointer;padding:7px 14px;font-size:14px;flex-shrink:0;transition:background .15s;}
+.add-btn:hover{background:#252530;}
+.inp{background:#0D0D10;border:1px solid #252530;border-radius:7px;padding:7px 11px;color:#D1D5DB;width:100%;font-size:12.5px;}
+.file-label{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:#0A0A0D;border:1px dashed #252530;border-radius:7px;font-size:12px;color:#6B7280;cursor:pointer;transition:border-color .2s;}
+.file-label:hover{border-color:#374151;color:#9CA3AF;}
+.slbl{font-size:9px;letter-spacing:2.5px;color:#4B5563;text-transform:uppercase;margin-bottom:8px;font-weight:600;}
+.link-row{display:flex;align-items:center;gap:8px;padding:5px 8px;background:#0A0A0D;border-radius:6px;margin-bottom:3px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;padding-bottom:40px;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const PROJECTS=[
+  {id:'audio',  label:'Music & Audio',  icon:'🎵',isHub:false},
+  {id:'radio',  label:'Radio Station',  icon:'🎙️',isHub:true},
+  {id:'website',label:'Website & Blog', icon:'🌐',isHub:false},
+  {id:'social', label:'Social Media',   icon:'📱',isHub:false},
+  {id:'merch',  label:'Merchandise',    icon:'👕',isHub:false},
+];
+
+const ITASKS={
+  audio:  [{id:1,text:'Record content',done:false},{id:2,text:'Edit & mix audio',done:false},{id:3,text:'Add intro/outro',done:false},{id:4,text:'Export final file',done:false}],
+  radio:  [{id:1,text:'Schedule programming',done:false},{id:2,text:'Upload to stream',done:false},{id:3,text:'Test audio quality',done:false},{id:4,text:'Go live',done:false}],
+  website:[{id:1,text:'Write blog/show notes',done:false},{id:2,text:'Update episode page',done:false},{id:3,text:'SEO check',done:false},{id:4,text:'Link merch store',done:false}],
+  social: [{id:1,text:'Create promo clips',done:false},{id:2,text:'Write captions',done:false},{id:3,text:'Schedule posts',done:false},{id:4,text:'Engage audience',done:false}],
+  merch:  [{id:1,text:'Design new item',done:false},{id:2,text:'Update online store',done:false},{id:3,text:'Promote on social',done:false},{id:4,text:'Track orders',done:false}],
+};
+
+function mkInit(){
+  const d={};
+  PROJECTS.forEach(p=>{d[p.id]={tasks:ITASKS[p.id].map(t=>({...t})),deadline:'',links:[],files:[],notes:''};});
+  return d;
+}
+
+let state={data:mkInit(),expanded:null};
+
+function loadData(){
+  try{const s=localStorage.getItem('radio-empire-v2');if(s)state.data=JSON.parse(s);}catch(e){}
+  render();
+}
+function saveData(){try{localStorage.setItem('radio-empire-v2',JSON.stringify(state.data));}catch(e){}}
+
+function prog(id){const t=state.data[id].tasks;return t.length?t.filter(x=>x.done).length/t.length:0;}
+function pct(id){return Math.round(prog(id)*100);}
+function isDone(id){return prog(id)===1&&state.data[id].tasks.length>0;}
+
+function update(id,patch){
+  state.data[id]={...state.data[id],...patch};
+  saveData();render();
+}
+
+function toggleTask(id,tid){
+  update(id,{tasks:state.data[id].tasks.map(t=>t.id==tid?{...t,done:!t.done}:t)});
+}
+function removeTask(id,tid){update(id,{tasks:state.data[id].tasks.filter(t=>t.id!=tid)});}
+function addTask(id){
+  const inp=document.getElementById('ti-'+id);
+  const text=(inp.value||'').trim();
+  if(!text)return;
+  update(id,{tasks:[...state.data[id].tasks,{id:Date.now(),text,done:false}]});
+  inp.value='';
+}
+function addLink(id){
+  const url=(document.getElementById('lu-'+id).value||'').trim();
+  const lbl=(document.getElementById('ll-'+id).value||'').trim();
+  if(!url)return;
+  update(id,{links:[...state.data[id].links,{id:Date.now(),label:lbl||url,url}]});
+  document.getElementById('lu-'+id).value='';
+  document.getElementById('ll-'+id).value='';
+}
+function removeLink(id,lid){update(id,{links:state.data[id].links.filter(l=>l.id!=lid)});}
+function handleFile(id,input){
+  const f=input.files[0];
+  if(!f)return;
+  update(id,{files:[...state.data[id].files,{id:Date.now(),name:f.name,size:(f.size/1024).toFixed(0)+'KB'}]});
+  input.value='';
+}
+function removeFile(id,fid){update(id,{files:state.data[id].files.filter(f=>f.id!=fid)});}
+function setDeadline(id,v){update(id,{deadline:v});}
+function setNotes(id,el){update(id,{notes:el.value});}
+function toggleCard(id){state.expanded=state.expanded===id?null:id;render();}
+
+function allPct(){
+  const all=PROJECTS.flatMap(p=>state.data[p.id].tasks);
+  return all.length?Math.round(all.filter(t=>t.done).length/all.length*100):0;
+}
+
+function flowSVG(){
+  const nodes=[
+    {id:'audio',  x:90, y:90,emoji:'🎵',short:'Audio'},
+    {id:'radio',  x:272,y:90,emoji:'🎙️',short:'Radio',hub:true},
+    {id:'website',x:454,y:90,emoji:'🌐',short:'Website'},
+    {id:'social', x:636,y:90,emoji:'📱',short:'Social'},
+    {id:'merch',  x:810,y:90,emoji:'👕',short:'Merch'},
+  ];
+  const edges=[[0,1],[1,2],[2,3],[3,4]];
+  let s=`<defs>
+    <marker id="a1" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#374151"/></marker>
+    <marker id="a2" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#22C55E"/></marker>
+    <marker id="a3" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#F59E0B"/></marker>
+  </defs>`;
+
+  edges.forEach(([fi,ti])=>{
+    const f=nodes[fi],t=nodes[ti];
+    const r1=f.hub?42:30,r2=t.hub?42:30;
+    const ok=isDone(f.id)&&isDone(t.id);
+    s+=`<line x1="${f.x+r1}" y1="${f.y}" x2="${t.x-r2}" y2="${t.y}" stroke="${ok?'#22C55E':'#252530'}" stroke-width="2" marker-end="url(#${ok?'a2':'a1'})"/>`;
+  });
+
+  s+=`<path d="M 636,60 Q 454,-22 272,48" fill="none" stroke="#1A1A22" stroke-width="1.5" stroke-dasharray="5,5" marker-end="url(#a3)"/>
+      <text x="454" y="-28" text-anchor="middle" font-size="8" fill="#2D2D3A" font-family="DM Sans,sans-serif">audience loops back to station</text>`;
+
+  nodes.forEach(n=>{
+    const r=n.hub?42:30,p=prog(n.id),d=isDone(n.id),sel=state.expanded===n.id;
+    const C=2*Math.PI*r;
+    const dash=p>0?`stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(C*0.25).toFixed(1)}" stroke-linecap="round"`:'';
+    const bc=d?'#22C55E':sel?'#F59E0B':'#252530';
+    const fill=n.hub?'#120E00':'#0D0D10';
+    s+=`<g onclick="toggleCard('${n.id}')" style="cursor:pointer">
+      <circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}" stroke="${bc}" stroke-width="${n.hub?2.5:2}"/>
+      ${p>0?`<circle cx="${n.x}" cy="${n.y}" r="${r}" fill="none" stroke="${d?'#22C55E':'#F59E0B'}" stroke-width="3" ${dash} opacity="0.75"/>`:''}
+      <text x="${n.x}" y="${n.y+1}" text-anchor="middle" dominant-baseline="middle" font-size="${n.hub?20:16}">${n.emoji}</text>
+      <text x="${n.x}" y="${n.y+(n.hub?22:17)}" text-anchor="middle" font-size="8" fill="${d?'#22C55E':'#6B7280'}" font-family="DM Sans,sans-serif">${pct(n.id)}%</text>
+      <text x="${n.x}" y="${n.y+r+16}" text-anchor="middle" font-size="10" fill="${d?'#22C55E':sel?'#F59E0B':'#6B7280'}" font-family="DM Sans,sans-serif" font-weight="${sel?600:400}">${n.short}</text>
+    </g>`;
+  });
+
+  return `<svg viewBox="-10 -42 920 215" style="width:100%;height:auto;">${s}</svg>`;
+}
+
+function cardHTML(p){
+  const d=state.data[p.id];
+  const tasks=d.tasks;
+  const doneCount=tasks.filter(t=>t.done).length;
+  const allDone=doneCount===tasks.length&&tasks.length>0;
+  const pc=pct(p.id);
+  const barColor=allDone?'#22C55E':pc>50?'#F59E0B':'#EF4444';
+  const border=allDone?'#22C55E':'#EF4444';
+  const glow=allDone?'0 0 28px rgba(34,197,94,.2),0 0 56px rgba(34,197,94,.06)':'0 0 18px rgba(239,68,68,.12)';
+  const headBg=allDone?'rgba(34,197,94,.05)':p.isHub?'rgba(245,158,11,.05)':'transparent';
+  const tColor=allDone?'#22C55E':p.isHub?'#F59E0B':'#C9D1D9';
+  const exp=state.expanded===p.id;
+
+  let ddisplay='';
+  if(d.deadline){
+    const dt=new Date(d.deadline+'T00:00:00');
+    ddisplay=`<div style="font-size:10px;color:#6B7280;margin-top:4px;">📅 ${dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</div>`;
+  }
+
+  let body='';
+  if(exp){
+    const taskRows=tasks.map(t=>`
+      <div class="task-row">
+        <input type="checkbox" ${t.done?'checked':''} onchange="toggleTask('${p.id}',${t.id})" style="accent-color:#22C55E;width:15px;height:15px;cursor:pointer;flex-shrink:0;"/>
+        <span style="flex:1;font-size:12.5px;color:${t.done?'#4B5563':'#C9D1D9'};text-decoration:${t.done?'line-through':'none'};">${t.text}</span>
+        <button class="rm-btn" onclick="removeTask('${p.id}',${t.id})">✕</button>
+      </div>`).join('');
+
+    const linkRows=d.links.map(l=>`
+      <div class="link-row">
+        <span>🔗</span>
+        <a href="${l.url}" target="_blank" rel="noopener noreferrer" style="flex:1;font-size:12px;color:#60A5FA;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${l.label}</a>
+        <button class="rm-btn" onclick="removeLink('${p.id}',${l.id})">✕</button>
+      </div>`).join('');
+
+    const fileRows=d.files.map(f=>`
+      <div class="link-row">
+        <span>📎</span>
+        <span style="flex:1;font-size:12px;color:#C9D1D9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</span>
+        <span style="font-size:10px;color:#4B5563;flex-shrink:0;">${f.size}</span>
+        <button class="rm-btn" onclick="removeFile('${p.id}',${f.id})">✕</button>
+      </div>`).join('');
+
+    body=`<div class="card-body">
+      <div style="margin-top:16px;">
+        <div class="slbl">Deadline</div>
+        <input type="date" class="inp" value="${d.deadline}" onchange="setDeadline('${p.id}',this.value)"/>
+      </div>
+      <div style="margin-top:18px;">
+        <div class="slbl">Checklist · ${doneCount} of ${tasks.length} done</div>
+        ${taskRows}
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <input id="ti-${p.id}" class="inp" placeholder="Add task..." onkeydown="if(event.key==='Enter')addTask('${p.id}')"/>
+          <button class="add-btn" onclick="addTask('${p.id}')">+</button>
+        </div>
+      </div>
+      <div style="margin-top:18px;">
+        <div class="slbl">Document Links</div>
+        ${linkRows}
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
+          <input id="ll-${p.id}" class="inp" placeholder="Label (e.g. Show Runsheet)"/>
+          <div style="display:flex;gap:8px;">
+            <input id="lu-${p.id}" class="inp" placeholder="https://..." onkeydown="if(event.key==='Enter')addLink('${p.id}')"/>
+            <button class="add-btn" onclick="addLink('${p.id}')">+</button>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:18px;">
+        <div class="slbl">Attachments</div>
+        ${fileRows}
+        <label for="fu-${p.id}" class="file-label" style="margin-top:${d.files.length?'8px':'0'};">↑ Upload File</label>
+        <input id="fu-${p.id}" type="file" style="display:none;" onchange="handleFile('${p.id}',this)"/>
+      </div>
+      <div style="margin-top:18px;">
+        <div class="slbl">Notes</div>
+        <textarea class="inp" rows="3" style="resize:vertical;line-height:1.6;" placeholder="Ideas, reminders, context..." onchange="setNotes('${p.id}',this)">${d.notes}</textarea>
+      </div>
+    </div>`;
+  }
+
+  return `<div class="card" style="border:1.5px solid ${border};box-shadow:${glow};">
+    <div class="card-header" style="background:${headBg};" onclick="toggleCard('${p.id}')">
+      <span style="font-size:22px;line-height:1;">${p.icon}</span>
+      <div style="flex:1;min-width:0;">
+        <div style="font-family:Orbitron,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${tColor};margin-bottom:5px;">${p.label}</div>
+        <div style="height:4px;background:#1A1A22;border-radius:2px;overflow:hidden;">
+          <div style="height:100%;width:${pc}%;border-radius:2px;background:${barColor};transition:width .5s ease,background .5s ease;"></div>
+        </div>
+        ${ddisplay}
+      </div>
+      <div style="text-align:right;flex-shrink:0;">
+        <div style="font-size:13px;font-weight:700;color:${allDone?'#22C55E':'#EF4444'};">${pc}%</div>
+        <div style="font-size:9px;color:#374151;margin-top:2px;">${exp?'▲ close':'▼ open'}</div>
+      </div>
+    </div>
+    ${body}
+  </div>`;
+}
+
+function render(){
+  const ap=allPct();
+  document.getElementById('app').innerHTML=`
+  <div style="border-bottom:1px solid #111118;padding:24px 28px 20px;background:linear-gradient(180deg,#0E0E14 0%,#080809 100%);">
+    <div style="max-width:1060px;margin:0 auto;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+        <span style="font-size:10px;letter-spacing:3.5px;color:#F59E0B;font-weight:600;text-transform:uppercase;">● ON AIR</span>
+        <span style="color:#252530;">|</span>
+        <span style="font-size:10px;color:#374151;letter-spacing:1px;">${ap}% overall complete</span>
+      </div>
+      <h1 style="font-family:Orbitron,sans-serif;font-size:24px;font-weight:900;color:#F5F5F5;letter-spacing:2px;">RADIO EMPIRE</h1>
+      <p style="color:#4B5563;font-size:13px;margin-top:6px;">Your full ecosystem — audio → station → site → social → merch → back again.</p>
+    </div>
+  </div>
+  <div style="max-width:1060px;margin:0 auto;padding:24px 28px 0;">
+    <div style="background:#0E0E12;border-radius:14px;border:1px solid #1A1A22;padding:18px 20px 14px;margin-bottom:18px;">
+      <div class="slbl">Ecosystem Flow · Click any node to open its project</div>
+      ${flowSVG()}
+    </div>
+    <div class="grid">
+      ${PROJECTS.map(p=>cardHTML(p)).join('')}
+    </div>
+  </div>`;
+}
+
+loadData();
+</script>
+</body>
+</html>
